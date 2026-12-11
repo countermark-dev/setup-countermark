@@ -1,0 +1,197 @@
+name: Countermark
+description: Install Countermark, test a data agent, and fail the job when the score is below the gate.
+author: Abdulrafiu Izuafa
+branding:
+  icon: check-square
+  color: blue
+
+inputs:
+  version:
+    description: Countermark version to install, without the v. Pin it, so a new release can't change your results.
+    default: "0.1.0"
+  run:
+    description: Run `countermark run` after installing. Set to false to only install.
+    default: "true"
+  working-directory:
+    description: Folder with countermark.yaml and the tests file.
+    default: "."
+  config:
+    description: Path to the config file, relative to working-directory. Empty means countermark.yaml.
+    default: ""
+  gate:
+    description: Fail the job when the score is below this. Empty means score.gate from the config.
+    default: ""
+  sample:
+    description: >-
+      How many tests to ask. "auto" asks 20 on pull requests and every test on other events.
+      A number asks that many on every event. 0 asks every test.
+    default: auto
+  args:
+    description: More arguments for `countermark run`, such as --concurrency 2.
+    default: ""
+  comment:
+    description: On pull requests, post the result as a comment and update it on each run.
+    default: "false"
+  baseline:
+    description: >-
+      Compare with the last run on the baseline branch. Runs on that branch save their results
+      as the countermark-baseline artifact; other runs download it.
+    default: "true"
+  baseline-branch:
+    description: Branch whose runs are the baseline. Empty means the repository's default branch.
+    default: ""
+  upload:
+    description: Upload the HTML report and the JSON results as the countermark-report artifact.
+    default: "true"
+  verify-signature:
+    description: >-
+      "auto" checks the release signature with cosign when the release has one. "always" fails
+      without one. "never" checks only the sha256 checksum.
+    default: auto
+  release-url:
+    description: Where release files are downloaded from. Change it only for a mirror.
+    default: https://github.com/countermark-dev/countermark/releases/download
+  archive-dir:
+    description: A folder with a Countermark build's archives and checksums.txt, used instead of downloading. For testing builds that aren't released.
+    default: ""
+  artifact-suffix:
+    description: Added to the artifact names, for jobs that run Countermark more than once in a workflow, such as a matrix.
+    default: ""
+  github-token:
+    description: Token for the pull request comment and the baseline download. Needs pull-requests write and actions read.
+    default: ${{ github.token }}
+
+outputs:
+  version:
+    description: The installed version.
+    value: ${{ steps.install.outputs.version }}
+  path:
+    description: Full path to the countermark binary.
+    value: ${{ steps.install.outputs.path }}
+  score:
+    description: The score, 0 to 100.
+    value: ${{ steps.run.outputs.score }}
+  gate-passed:
+    description: true when the score is at or above the gate.
+    value: ${{ steps.run.outputs.gate-passed }}
+  pass:
+    description: Tests that passed.
+    value: ${{ steps.run.outputs.pass }}
+  fail:
+    description: Tests that failed.
+    value: ${{ steps.run.outputs.fail }}
+  unclear:
+    description: Tests whose answer couldn't be judged.
+    value: ${{ steps.run.outputs.unclear }}
+  report:
+    description: Path to the HTML report.
+    value: ${{ steps.run.outputs.report }}
+  json:
+    description: Path to the JSON results.
+    value: ${{ steps.run.outputs.json }}
+
+runs:
+  using: composite
+  steps:
+    - name: Find the release files
+      id: fetch
+      shell: bash
+      env:
+        CM_VERSION: ${{ inputs.version }}
+        CM_RELEASE_URL: ${{ inputs.release-url }}
+        CM_ARCHIVE_DIR: ${{ inputs.archive-dir }}
+        CM_VERIFY: ${{ inputs.verify-signature }}
+      run: bash "$GITHUB_ACTION_PATH/scripts/fetch.sh"
+
+    - name: Restore the cached binary
+      id: cache
+      if: steps.fetch.outputs.cacheable == 'true'
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ${{ steps.fetch.outputs.install-dir }}
+        key: countermark-${{ steps.fetch.outputs.version }}-${{ runner.os }}-${{ runner.arch }}
+
+    - name: Install cosign
+      if: steps.cache.outputs.cache-hit != 'true' && steps.fetch.outputs.need-cosign == 'true'
+      uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
+
+    - name: Check and install Countermark
+      id: install
+      shell: bash
+      env:
+        CM_CACHED: ${{ steps.cache.outputs.cache-hit }}
+        CM_VERIFY: ${{ inputs.verify-signature }}
+        CM_FILES: ${{ steps.fetch.outputs.files }}
+        CM_ARCHIVE: ${{ steps.fetch.outputs.archive }}
+        CM_INSTALL_DIR: ${{ steps.fetch.outputs.install-dir }}
+        CM_VERSION: ${{ steps.fetch.outputs.version }}
+      run: bash "$GITHUB_ACTION_PATH/scripts/install.sh"
+
+    - name: Save the binary to the cache
+      if: steps.fetch.outputs.cacheable == 'true' && steps.cache.outputs.cache-hit != 'true'
+      uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ${{ steps.fetch.outputs.install-dir }}
+        key: countermark-${{ steps.fetch.outputs.version }}-${{ runner.os }}-${{ runner.arch }}
+
+    - name: Get the baseline
+      id: baseline
+      if: inputs.run == 'true' && inputs.baseline == 'true'
+      shell: bash
+      working-directory: ${{ inputs.working-directory }}
+      env:
+        GH_TOKEN: ${{ inputs.github-token }}
+        CM_BASELINE_BRANCH: ${{ inputs.baseline-branch || github.event.repository.default_branch }}
+        CM_SUFFIX: ${{ inputs.artifact-suffix }}
+      run: bash "$GITHUB_ACTION_PATH/scripts/baseline.sh"
+
+    - name: Run Countermark
+      id: run
+      if: inputs.run == 'true'
+      shell: bash
+      working-directory: ${{ inputs.working-directory }}
+      env:
+        CM_BIN: ${{ steps.install.outputs.path }}
+        CM_CONFIG: ${{ inputs.config }}
+        CM_GATE: ${{ inputs.gate }}
+        CM_SAMPLE: ${{ inputs.sample }}
+        CM_ARGS: ${{ inputs.args }}
+        CM_BASE_RUN: ${{ steps.baseline.outputs.run-id }}
+        CM_IS_BASELINE: ${{ steps.baseline.outputs.is-baseline }}
+      run: bash "$GITHUB_ACTION_PATH/scripts/run.sh"
+
+    - name: Upload the report
+      if: always() && inputs.run == 'true' && inputs.upload == 'true' && steps.run.outputs.report != ''
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+      with:
+        name: countermark-report${{ inputs.artifact-suffix }}
+        path: |
+          ${{ steps.run.outputs.report }}
+          ${{ steps.run.outputs.json }}
+        if-no-files-found: ignore
+
+    - name: Save the baseline
+      if: always() && steps.baseline.outputs.is-baseline == 'true' && steps.run.outputs.run-file != ''
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+      with:
+        name: countermark-baseline${{ inputs.artifact-suffix }}
+        path: ${{ steps.run.outputs.run-file }}
+        retention-days: 90
+
+    - name: Comment on the pull request
+      if: always() && inputs.run == 'true' && inputs.comment == 'true' && github.event_name == 'pull_request' && steps.run.outputs.comment-file != ''
+      shell: bash
+      env:
+        GH_TOKEN: ${{ inputs.github-token }}
+        CM_PR: ${{ github.event.pull_request.number }}
+        CM_COMMENT_FILE: ${{ steps.run.outputs.comment-file }}
+      run: bash "$GITHUB_ACTION_PATH/scripts/comment.sh"
+
+    - name: Check the gate
+      if: always() && inputs.run == 'true'
+      shell: bash
+      env:
+        CM_EXIT: ${{ steps.run.outputs.exit-code }}
+        CM_SCORE: ${{ steps.run.outputs.score }}
+        CM_GATE: ${{ steps.run.outputs.gate }}
+      run: bash "$GITHUB_ACTION_PATH/scripts/gate.sh"
