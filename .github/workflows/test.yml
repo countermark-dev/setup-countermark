@@ -1,0 +1,71 @@
+name: test
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  scripts:
+    name: scripts (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Lint the scripts
+        if: runner.os == 'Linux'
+        run: shellcheck -x scripts/*.sh tests/*.sh
+      - name: Test the scripts
+        shell: bash
+        run: bash tests/test.sh
+
+  action:
+    name: action
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Make a fake release
+        run: bash tests/make-release.sh "$RUNNER_TEMP/release"
+
+      - name: A run above the gate
+        id: pass
+        uses: ./
+        with:
+          archive-dir: ${{ runner.temp }}/release
+          baseline: "false"
+          artifact-suffix: -pass
+      - name: Check the outputs
+        env:
+          SCORE: ${{ steps.pass.outputs.score }}
+          PASSED: ${{ steps.pass.outputs.gate-passed }}
+          BIN: ${{ steps.pass.outputs.path }}
+        run: |
+          [ "$SCORE" = 80 ] && [ "$PASSED" = true ] && [ -x "$BIN" ]
+          command -v countermark
+
+      - name: A run below the gate
+        id: below
+        continue-on-error: true
+        uses: ./
+        env:
+          STUB_EXIT: "1"
+          STUB_SCORE: "60"
+        with:
+          archive-dir: ${{ runner.temp }}/release
+          baseline: "false"
+          artifact-suffix: -below
+      - name: Check it failed the step
+        env:
+          OUTCOME: ${{ steps.below.outcome }}
+          SCORE: ${{ steps.below.outputs.score }}
+        run: '[ "$OUTCOME" = failure ] && [ "$SCORE" = 60 ]'
