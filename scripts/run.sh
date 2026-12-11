@@ -134,8 +134,10 @@ result="at or above the gate of $gate"
 		echo
 		echo "This run asked a sample of up to $sampled tests."
 	fi
-	echo
-	echo "The HTML report and JSON results are in the countermark-report artifact."
+	if [ "${CM_UPLOAD:-true}" = true ]; then
+		echo
+		echo "The HTML report and JSON results are in the countermark-report${CM_SUFFIX:-} artifact."
+	fi
 } >"$summary"
 cat "$summary" >>"$GITHUB_STEP_SUMMARY"
 { echo "<!-- countermark -->"; cat "$summary"; } >"$comment"

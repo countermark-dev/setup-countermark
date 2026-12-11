@@ -158,6 +158,8 @@ runs:
         CM_ARGS: ${{ inputs.args }}
         CM_BASE_RUN: ${{ steps.baseline.outputs.run-id }}
         CM_IS_BASELINE: ${{ steps.baseline.outputs.is-baseline }}
+        CM_UPLOAD: ${{ inputs.upload }}
+        CM_SUFFIX: ${{ inputs.artifact-suffix }}
       run: bash "$GITHUB_ACTION_PATH/scripts/run.sh"
 
     - name: Upload the report

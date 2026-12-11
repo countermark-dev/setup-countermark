@@ -62,7 +62,7 @@ install() {
 
 runit() {
 	(cd "$work/repo" && CM_BIN="$(output path)" CM_CONFIG="" CM_GATE="${GATE:-}" CM_SAMPLE="${SAMPLE:-auto}" CM_ARGS="${ARGS:-}" \
-		CM_BASE_RUN="${BASE:-}" CM_BASELINE_BRANCH=main STUB_ARGS="$work/args" bash "$root/scripts/run.sh" >>"$log" 2>&1)
+		CM_BASE_RUN="${BASE:-}" CM_BASELINE_BRANCH=main CM_SUFFIX="${SUFFIX:-}" CM_UPLOAD="${UPLOAD:-true}" STUB_ARGS="$work/args" bash "$root/scripts/run.sh" >>"$log" 2>&1)
 }
 
 gate() {
@@ -104,7 +104,7 @@ check "a bad version is refused" eval '! CM_VERSION="latest" CM_ARCHIVE_DIR="" C
 setup pass
 release
 install
-GITHUB_EVENT_NAME=push BASE=20261210-090000.000 runit
+GITHUB_EVENT_NAME=push BASE=20261210-090000.000 SUFFIX=-Linux runit
 check "exit code" [ "$(output exit-code)" = 0 ]
 check "score output" [ "$(output score)" = 80 ]
 check "counts output" [ "$(output fail)" = 3 ]
@@ -115,6 +115,7 @@ check "summary has the score" grep -q "## Countermark: 80" "$GITHUB_STEP_SUMMARY
 check "summary has the counts" grep -q "| 16 | 3 | 1 | 0 | 0 |" "$GITHUB_STEP_SUMMARY"
 check "summary has the causes" grep -q "Wrong measure: Sales Amount used for revenue (2)" "$GITHUB_STEP_SUMMARY"
 check "summary has the change" grep -q "+10 since the last run" "$GITHUB_STEP_SUMMARY"
+check "summary names the artifact" grep -q "in the countermark-report-Linux artifact" "$GITHUB_STEP_SUMMARY"
 check "report written" [ -f "$(output report)" ]
 check "comment has the marker" grep -q "<!-- countermark -->" "$(output comment-file)"
 check "run file for the baseline" [ -n "$(output run-file)" ]
@@ -123,8 +124,10 @@ check "gate passes" gate
 setup sample
 release
 install
-GITHUB_EVENT_NAME=pull_request runit
+GITHUB_EVENT_NAME=pull_request UPLOAD=false runit
 check "a sample on pull requests" grep -q -- "--sample 20" "$work/args"
+# shellcheck disable=SC2016 # expanded later by eval
+check "no artifact named when nothing is uploaded" eval '! grep -q "artifact" "$GITHUB_STEP_SUMMARY"'
 check "the sample is said" grep -q "Asking a sample of up to 20 tests" "$log"
 
 setup sample-off
