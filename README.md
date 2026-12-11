@@ -80,6 +80,10 @@ The action reads secrets only from its inputs and the environment. Countermark r
 
 Neither the action nor Countermark prints a secret's value. When one is missing, the error names the variable, not its value.
 
+Pass secrets with `env:`, never with `with:` or in `args`. Inputs are written to the log. GitHub hides values that come straight from `secrets`, but not values built from them.
+
+When a variable the config names isn't set, Countermark stops before asking anything, with exit code 2.
+
 ## Workflows
 
 ### Pull request check on a sample
