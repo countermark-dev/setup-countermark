@@ -84,7 +84,13 @@ done
 out json "$(native "$json")"
 
 # The run just saved is the newest file in .countermark/runs.
-run_file="$(ls -t .countermark/runs/*.json 2>/dev/null | head -n 1)"
+run_file=""
+for g in .countermark/runs/*.json; do
+	[ -f "$g" ] || continue
+	if [ -z "$run_file" ] || [ "$g" -nt "$run_file" ]; then
+		run_file="$g"
+	fi
+done
 run_id=""
 if [ -n "$run_file" ]; then
 	run_id="$(basename "$run_file" .json)"

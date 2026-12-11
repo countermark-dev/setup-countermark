@@ -34,7 +34,10 @@ for id in $ids; do
 	[ "$id" = "${GITHUB_RUN_ID:-}" ] && continue
 	rm -rf "$dest"
 	if gh run download "$id" -R "$GITHUB_REPOSITORY" -n "countermark-baseline${CM_SUFFIX:-}" -D "$dest" >/dev/null 2>&1; then
-		f="$(ls "$dest"/*.json 2>/dev/null | head -n 1)"
+		f=""
+		for g in "$dest"/*.json; do
+			[ -f "$g" ] && { f="$g"; break; }
+		done
 		[ -n "$f" ] || continue
 		mkdir -p .countermark/runs
 		cp "$f" .countermark/runs/

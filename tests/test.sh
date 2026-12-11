@@ -97,6 +97,7 @@ check "the reason is given" grep -q "has no signature" "$log"
 VERIFY=auto
 
 setup badversion
+# shellcheck disable=SC2016 # expanded later by eval
 check "a bad version is refused" eval '! CM_VERSION="latest" CM_ARCHIVE_DIR="" CM_VERIFY=auto CM_RELEASE_URL=x bash "$root/scripts/fetch.sh" >>"$log" 2>&1'
 
 # --- run ---
@@ -107,6 +108,7 @@ GITHUB_EVENT_NAME=push BASE=20261210-090000.000 runit
 check "exit code" [ "$(output exit-code)" = 0 ]
 check "score output" [ "$(output score)" = 80 ]
 check "counts output" [ "$(output fail)" = 3 ]
+# shellcheck disable=SC2016 # expanded later by eval
 check "full run on push" eval '! grep -q -- "--sample" "$work/args"'
 check "--yes and --json" grep -q -- "run --json --no-open --yes" "$work/args"
 check "summary has the score" grep -q "## Countermark: 80" "$GITHUB_STEP_SUMMARY"
@@ -129,6 +131,7 @@ setup sample-off
 release
 install
 GITHUB_EVENT_NAME=pull_request SAMPLE=0 GATE=60 ARGS="--concurrency 2" runit
+# shellcheck disable=SC2016 # expanded later by eval
 check "sample 0 asks everything" eval '! grep -q -- "--sample" "$work/args"'
 check "gate and args passed" grep -q -- "--gate 60 --concurrency 2" "$work/args"
 
@@ -155,6 +158,7 @@ SAMPLE=lots runit
 check "a bad sample is refused" grep -q 'sample is "lots"' "$log"
 
 # --- secrets ---
+# shellcheck disable=SC2016 # expanded later by eval
 check "no output holds the secret" eval '! grep -rq -- "$CM_TEST_SECRET" "$base"'
 
 if [ "$fails" -gt 0 ]; then
