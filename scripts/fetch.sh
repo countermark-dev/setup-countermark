@@ -45,7 +45,7 @@ if [ -n "${CM_ARCHIVE_DIR:-}" ]; then
 	install_dir="${RUNNER_TEMP}/countermark-build/${version}"
 	out cacheable false
 else
-	printf '%s' "$version" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$' ||
+	grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$' <<<"$version" ||
 		fail "version is \"${CM_VERSION}\". Use a release number such as 0.1.0."
 	archive="countermark_${version}_${os}_${arch}.${ext}"
 	files="${CM_RELEASE_URL%/}/v${version}"
