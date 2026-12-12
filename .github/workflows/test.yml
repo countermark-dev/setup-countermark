@@ -69,3 +69,27 @@ jobs:
           OUTCOME: ${{ steps.below.outcome }}
           SCORE: ${{ steps.below.outputs.score }}
         run: '[ "$OUTCOME" = failure ] && [ "$SCORE" = 60 ]'
+
+  # The real, signed 0.1.0 release, so the cosign check runs as users get
+  # it. The fake release in the action job isn't signed.
+  release:
+    name: release (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install the signed release
+        id: cm
+        uses: ./
+        with:
+          version: 0.1.0
+          verify-signature: always
+          run: "false"
+      - name: It runs
+        shell: bash
+        run: countermark version | grep -q "^countermark 0.1.0 "
