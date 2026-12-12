@@ -5,7 +5,9 @@ set -euo pipefail
 # shellcheck source=scripts/lib.sh
 . "$GITHUB_ACTION_PATH/scripts/lib.sh"
 
-SIGNER='^https://github.com/countermark-dev/countermark/\.github/workflows/release\.yml@refs/tags/v'
+# Dots as [.], not backslash-dot: on Windows, Git Bash turns a backslash in
+# an argument into a slash before cosign.exe sees it.
+SIGNER='^https://github[.]com/countermark-dev/countermark/[.]github/workflows/release[.]yml@refs/tags/v'
 ISSUER='https://token.actions.githubusercontent.com'
 
 dir="$(posix "$CM_INSTALL_DIR")"
@@ -32,10 +34,12 @@ else
 	checked="sha256 checksum"
 	if [ "${CM_VERIFY:-auto}" != never ] && get checksums.txt.sigstore.json; then
 		command -v cosign >/dev/null 2>&1 || fail "cosign isn't installed, so the signature can't be checked."
-		cosign verify-blob --bundle "$tmp/checksums.txt.sigstore.json" \
+		if ! why="$(cosign verify-blob --bundle "$tmp/checksums.txt.sigstore.json" \
 			--certificate-identity-regexp "$SIGNER" --certificate-oidc-issuer "$ISSUER" \
-			"$tmp/checksums.txt" >/dev/null 2>&1 ||
+			"$tmp/checksums.txt" 2>&1)"; then
+			printf '%s\n' "$why" >&2
 			fail "The signature on checksums.txt doesn't match a Countermark release. Nothing was installed."
+		fi
 		checked="signature and sha256 checksum"
 	elif [ "${CM_VERIFY:-auto}" = always ]; then
 		fail "Countermark $CM_VERSION has no signature, and verify-signature is always. Nothing was installed."
