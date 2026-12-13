@@ -62,13 +62,29 @@ The log says how many questions the run sends before it sends any. Set `sample: 
 | `path` | Full path to the `countermark` binary. |
 | `score` | The score, 0 to 100. |
 | `gate-passed` | `true` when the score is at or above the gate. |
+| `flip-rate` | With `--repeat` in `args`, the percent of questions whose runs gave different answers. Empty otherwise. |
 | `pass`, `fail`, `unclear` | Test counts. |
 | `report` | Path to the HTML report. |
 | `json` | Path to the JSON results. |
 
 ## Exit codes
 
-The action fails the job when the score is below the gate, and when Countermark can't finish (a config problem, a missing secret, or an agent it can't reach). The summary and the comment say which. The report and JSON are still uploaded when the score is below the gate.
+The action fails the job when the score is below the gate, when the flip rate is above `--min-consistency`, and when Countermark can't finish (a config problem, a missing secret, or an agent it can't reach). The summary and the comment say which. The report and JSON are still uploaded when the score is below the gate.
+
+## Repeated questions
+
+An agent can give different answers to the same question. To check, pass `--repeat` (in the next Countermark release):
+
+```yaml
+        with:
+          args: --repeat 3 --min-consistency 5
+```
+
+Each question is asked 3 times, and passes only if every run is right. The comment adds "Right every time", the flip rate and each question that changed, with every run's answer. `--min-consistency 5` fails the job when more than 5% of questions gave different answers.
+
+## The credit line
+
+The comment ends with a small "Tested with Countermark" link. To leave it out, set `report.credit: false` in `countermark.yaml` (in the next Countermark release).
 
 ## Baseline
 
