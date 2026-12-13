@@ -74,6 +74,9 @@ outputs:
   gate-passed:
     description: true when the score is at or above the gate.
     value: ${{ steps.run.outputs.gate-passed }}
+  flip-rate:
+    description: With `--repeat` in args, the percent of questions whose runs gave different answers. Empty otherwise.
+    value: ${{ steps.run.outputs.flip-rate }}
   pass:
     description: Tests that passed.
     value: ${{ steps.run.outputs.pass }}
@@ -196,4 +199,7 @@ runs:
         CM_EXIT: ${{ steps.run.outputs.exit-code }}
         CM_SCORE: ${{ steps.run.outputs.score }}
         CM_GATE: ${{ steps.run.outputs.gate }}
+        CM_GATE_PASSED: ${{ steps.run.outputs.gate-passed }}
+        CM_FLIP_RATE: ${{ steps.run.outputs.flip-rate }}
+        CM_MAX_FLIP_RATE: ${{ steps.run.outputs.max-flip-rate }}
       run: bash "$GITHUB_ACTION_PATH/scripts/gate.sh"

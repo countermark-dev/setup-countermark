@@ -66,7 +66,8 @@ runit() {
 }
 
 gate() {
-	CM_EXIT="$(output exit-code)" CM_SCORE="$(output score)" CM_GATE="$(output gate)" bash "$root/scripts/gate.sh" >>"$log" 2>&1
+	CM_EXIT="$(output exit-code)" CM_SCORE="$(output score)" CM_GATE="$(output gate)" CM_GATE_PASSED="$(output gate-passed)" \
+		CM_FLIP_RATE="$(output flip-rate)" CM_MAX_FLIP_RATE="$(output max-flip-rate)" bash "$root/scripts/gate.sh" >>"$log" 2>&1
 }
 
 # --- install ---
@@ -120,6 +121,10 @@ check "report written" [ -f "$(output report)" ]
 check "comment has the marker" grep -q "<!-- countermark -->" "$(output comment-file)"
 check "run file for the baseline" [ -n "$(output run-file)" ]
 check "gate passes" gate
+check "comment has the credit link" grep -q "Tested with \[Countermark\](https://countermark.sh)" "$(output comment-file)"
+# shellcheck disable=SC2016 # expanded later by eval
+check "no consistency without --repeat" eval '! grep -q "Flip rate" "$(output comment-file)"'
+check "no flip rate output without --repeat" [ -z "$(output flip-rate)" ]
 
 setup sample
 release
@@ -145,6 +150,41 @@ STUB_EXIT=1 STUB_SCORE=60 runit
 check "below the gate is still reported" grep -q "below the gate of 75" "$GITHUB_STEP_SUMMARY"
 check "gate fails the job" eval '! gate'
 check "the reason is given" grep -q "Score 60 is below the gate of 75" "$log"
+
+setup repeat
+release
+install
+STUB_REPEAT=3 ARGS="--repeat 3" runit
+check "--repeat passed" grep -q -- "--repeat 3" "$work/args"
+check "comment has consistency" grep -q "Asked 3 times each. \*\*Right every time:\*\* 15 of 20. \*\*Flip rate:\*\* 10%." "$(output comment-file)"
+# shellcheck disable=SC2016 # literal dollar signs
+check "comment lists each run's answer" grep -qF '| Revenue for Bikes in 2025? | $4.2M, $3.9M, $4.2M |' "$(output comment-file)"
+check "a | in a question is escaped" grep -qF '| Units of a\|b sold? | 12, 14, 12 |' "$(output comment-file)"
+check "flip rate output" [ "$(output flip-rate)" = 10 ]
+check "gate passes with flips and no limit" gate
+
+setup flip-limit
+release
+install
+STUB_EXIT=1 STUB_PASSED=true STUB_REPEAT=3 STUB_MAX=5 runit
+check "the limit is in the comment" grep -q "Flip rate:\*\* 10% (allowed: 5%)." "$(output comment-file)"
+check "flips over the limit fail the job" eval '! gate'
+check "the reason is the flip rate" grep -q "Flip rate 10% is above the 5% allowed" "$log"
+# shellcheck disable=SC2016 # expanded later by eval
+check "not blamed on the score" eval '! grep -q "is below the gate" "$log"'
+
+setup credit-off
+release
+install
+STUB_CREDIT=false runit
+# shellcheck disable=SC2016 # expanded later by eval
+check "report.credit: false leaves the link out" eval '! grep -q "Tested with" "$(output comment-file)"'
+
+setup credit-old
+release
+install
+STUB_OLD=1 runit
+check "an older countermark keeps the link" grep -q "Tested with" "$(output comment-file)"
 
 setup missing-secret
 release

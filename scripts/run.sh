@@ -82,6 +82,11 @@ for k in pass fail unclear errors skipped conflicts; do
 	out "$k" "$(jq -r ".counts.$k // 0" "$json")"
 done
 out json "$(native "$json")"
+# With run --repeat: how often the answers changed between runs.
+if [ "$(jq -r '.consistency // empty | .flip_rate' "$json")" != "" ]; then
+	out flip-rate "$(jq -r '.consistency.flip_rate' "$json")"
+	out max-flip-rate "$(jq -r '.consistency.max_flip_rate // empty' "$json")"
+fi
 
 # The run just saved is the newest file in .countermark/runs.
 run_file=""
@@ -122,6 +127,18 @@ result="at or above the gate of $gate"
 		echo
 		jq -r '.causes[:5][] | "- \(.text) (\(.count))"' "$json"
 	fi
+	if [ "$(jq -r '.consistency // empty | .repeat' "$json")" != "" ]; then
+		echo
+		jq -r '.consistency | "Asked \(.repeat) times each. **Right every time:** \(.right_every_time) of \(.asked). **Flip rate:** \(.flip_rate)%" + (if .max_flip_rate != null then " (allowed: \(.max_flip_rate)%)" else "" end) + "."' "$json"
+		if [ "$(jq '.consistency.flips | length' "$json")" -gt 0 ]; then
+			echo
+			echo "| Different answers between runs | Each run's answer |"
+			echo "|---|---|"
+			jq -r '.consistency.flips[:10][] | "| \(.question | gsub("\\|"; "\\|")) | \(.answers | join(", ") | gsub("\\|"; "\\|")) |"' "$json"
+			n="$(jq '.consistency.flips | length' "$json")"
+			[ "$n" -gt 10 ] && echo && echo "And $((n - 10)) more in the report."
+		fi
+	fi
 	echo
 	echo "**Since the last run on ${CM_BASELINE_BRANCH:-the default branch}**"
 	echo
@@ -137,6 +154,11 @@ result="at or above the gate of $gate"
 	if [ "${CM_UPLOAD:-true}" = true ]; then
 		echo
 		echo "The HTML report and JSON results are in the countermark-report${CM_SUFFIX:-} artifact."
+	fi
+	# report.credit: false in countermark.yaml turns this off.
+	if [ "$(jq -r 'if .credit == false then "off" else "on" end' "$json")" = on ]; then
+		echo
+		echo "<sub>Tested with [Countermark](https://countermark.sh)</sub>"
 	fi
 } >"$summary"
 cat "$summary" >>"$GITHUB_STEP_SUMMARY"
