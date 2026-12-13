@@ -18,7 +18,7 @@ Not released yet. Until then, the examples below show `@v1` in place of a commit
 - uses: actions/checkout@<commit>
 - uses: countermark-dev/setup-countermark@v1
   with:
-    version: 0.1.0
+    version: 0.1.1
     gate: 75
 ```
 
@@ -37,7 +37,7 @@ The log says how many questions the run sends before it sends any. Set `sample: 
 
 | Input | Default | What it does |
 |---|---|---|
-| `version` | `0.1.0` | Countermark version to install. Pin it, so a new release can't change your results. |
+| `version` | `0.1.1` | Countermark version to install. Pin it, so a new release can't change your results. |
 | `run` | `true` | Set to `false` to only install Countermark and add it to `PATH`. |
 | `working-directory` | `.` | Folder with `countermark.yaml` and the tests file. |
 | `config` | | Config file, if not `countermark.yaml`. |
@@ -105,7 +105,7 @@ jobs:
       - uses: actions/checkout@<commit>
       - uses: countermark-dev/setup-countermark@v1
         with:
-          version: 0.1.0
+          version: 0.1.1
           gate: 75
           comment: true
         env:
@@ -137,7 +137,7 @@ jobs:
       - uses: actions/checkout@<commit>
       - uses: countermark-dev/setup-countermark@v1
         with:
-          version: 0.1.0
+          version: 0.1.1
           gate: 75
           comment: ${{ github.event_name == 'pull_request' }}
         env:
@@ -158,7 +158,7 @@ auth:
 ```yaml
 - uses: countermark-dev/setup-countermark@v1
   with:
-    version: 0.1.0
+    version: 0.1.1
   env:
     FABRIC_CLIENT_ID: ${{ secrets.FABRIC_CLIENT_ID }}
     FABRIC_CLIENT_SECRET: ${{ secrets.FABRIC_CLIENT_SECRET }}
@@ -180,7 +180,7 @@ auth:
 ```yaml
 - uses: countermark-dev/setup-countermark@v1
   with:
-    version: 0.1.0
+    version: 0.1.1
   env:
     AZURE_CLIENT_ID: ${{ secrets.AZURE_CLIENT_ID }}
     AZURE_CLIENT_SECRET: ${{ secrets.AZURE_CLIENT_SECRET }}
@@ -204,7 +204,7 @@ auth:
 ```yaml
 - uses: countermark-dev/setup-countermark@v1
   with:
-    version: 0.1.0
+    version: 0.1.1
   env:
     DATABRICKS_TOKEN: ${{ secrets.DATABRICKS_TOKEN }}
 ```
@@ -225,7 +225,7 @@ auth:
 ```yaml
 - uses: countermark-dev/setup-countermark@v1
   with:
-    version: 0.1.0
+    version: 0.1.1
   env:
     SNOWFLAKE_PRIVATE_KEY: ${{ secrets.SNOWFLAKE_PRIVATE_KEY }}
     SNOWFLAKE_PRIVATE_KEY_PASSPHRASE: ${{ secrets.SNOWFLAKE_PRIVATE_KEY_PASSPHRASE }}
