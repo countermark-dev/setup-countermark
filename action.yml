@@ -1,4 +1,4 @@
-name: Countermark
+name: Setup Countermark
 description: Install Countermark, test a data agent, and fail the job when the score is below the gate.
 author: Abdulrafiu Izuafa
 branding:
