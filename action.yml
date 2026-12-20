@@ -8,7 +8,7 @@ branding:
 inputs:
   version:
     description: Countermark version to install, without the v. Pin it, so a new release can't change your results.
-    default: "0.3.0"
+    default: "0.4.0"
   run:
     description: Run `countermark run` after installing. Set to false to only install.
     default: "true"
